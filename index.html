@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>교실 탈출 프로젝트 — 겨울방학을 기다리며</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <span class="badge">겨울 특집</span>
+        <span class="badge sub">교탈프</span>
+        <h1>교실 탈출 프로젝트</h1>
+        <div class="top-sub">— 겨울방학을 기다리며 —</div>
+        <div class="subtext">8개의 문제로 얼어붙은 달력을 녹이고 겨울방학을 맞이하세요</div>
+      </div>
+      <div class="top-actions">
+        <button class="secondary" id="qrBtn">QR 코드</button>
+        <button class="secondary" id="resetTop">처음으로</button>
+      </div>
+    </div>
+
+    <!-- ── QR 모달 ── -->
+    <div class="qr-overlay" id="qrOverlay">
+      <div class="qr-card">
+        <div class="qr-title">접속 QR 코드</div>
+        <img class="qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https%3A%2F%2Fclassroom-escape-project6.vercel.app%2F" alt="QR 코드" />
+        <div class="qr-url">classroom-escape-project6.vercel.app</div>
+        <button class="secondary" id="qrCloseBtn" style="margin-top:18px;">닫기</button>
+      </div>
+    </div>
+
+    <!-- ── 시작 패널 ── -->
+    <section id="startPanel" class="panel">
+      <div class="card hero">
+        <div>
+          <div class="case-num">겨울 안내문 WINTER #006</div>
+          <h2 class="hero-title">꽁꽁 얼어붙은 교실 달력.<br>8개의 문제를 풀어야 방학이 다가온다!</h2>
+          <p class="story-box">12월, 겨울방학을 손꼽아 기다리던 어느 날.<br>교실 달력이 꽁꽁 얼어붙어 날짜가 넘어가지 않는다!<br>얼음 속 달력 뒤에는 쪽지 8장이 붙어 있었다...</p>
+          <p class="how-to">문제를 읽고 정답을 입력하면<br>다음 문제로 이동합니다. 제한 시도를 넘기면<br>처음부터 다시 시작됩니다.</p>
+          <div class="rule-box">
+            ❄ 정답을 맞힐 때마다 달력의 얼음이 조금씩 녹습니다.<br>
+            ✎ 띄어쓰기 없이 정답을 입력하세요.<br>
+            ♥ 하트 15개가 모두 사라지면 1번부터 다시 시작합니다.
+          </div>
+          <button class="primary" id="startBtn" style="padding:14px 32px; font-size:15px;">탈출 시작</button>
+        </div>
+        <div class="card dark">
+          <div>
+            <div class="dark-label">오늘의 미션</div>
+            <div class="dark-title">얼어붙은 달력을<br>녹여라</div>
+          </div>
+          <div class="grid2">
+            <div class="mini">
+              <div class="dark-label">문제 수</div>
+              <div class="mini-num">8</div>
+            </div>
+            <div class="mini">
+              <div class="dark-label">제한 횟수</div>
+              <div class="mini-num">15</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 게임 패널 ── -->
+    <section id="gamePanel" class="panel">
+      <div class="card" style="margin-bottom:18px;">
+        <div class="status">
+          <div>
+            <div class="label-sm">진행 상황</div>
+            <div id="progress" class="progress-text">문제 1 / 8</div>
+            <div class="ice-bar" id="iceBar"></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div class="pill"><span id="lifeText">정답 도전 횟수 15 / 15</span></div>
+            <div id="hearts" class="hearts"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="problem-head">
+          <div>
+            <div id="problemTitle" class="problem-title">1번 문제</div>
+            <div class="instruction">정답 칸에 정답을 입력하세요.</div>
+            <div id="problemNote" class="note" style="display:none;"></div>
+          </div>
+          <div class="pill" id="problemNo">문제 번호 1</div>
+        </div>
+
+        <div class="imgbox" id="problemMedia"></div>
+
+        <div class="controls">
+          <input id="answerInput" type="text" placeholder="정답을 입력하세요" autocomplete="off" />
+          <button class="primary" id="submitBtn">정답 확인</button>
+        </div>
+
+        <div id="feedback" class="feedback"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ── 엔딩 오버레이 (카피바라 공개) ── -->
+  <div class="ending-overlay" id="endingOverlay">
+    <div class="snow-field" id="endingSnow"></div>
+    <div class="ending-ground"></div>
+    <div class="ending-scene">
+      <!-- 1단계: 실루엣 -->
+      <div class="ending-sil-wrap" id="endingSilhouette">
+        <svg class="ending-sil-svg" viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="50" cy="120" rx="42" ry="34" fill="#2b3a52"/>
+          <circle cx="50" cy="70" r="26" fill="#2b3a52"/>
+          <ellipse cx="30" cy="52" rx="8" ry="10" fill="#2b3a52"/>
+          <ellipse cx="70" cy="52" rx="8" ry="10" fill="#2b3a52"/>
+          <!-- 김 -->
+          <path class="steam" d="M38 30 q-6 -8 0 -16 q6 -8 0 -16" stroke="#9fb3c8" stroke-width="2" fill="none"/>
+          <path class="steam s2" d="M62 30 q-6 -8 0 -16 q6 -8 0 -16" stroke="#9fb3c8" stroke-width="2" fill="none"/>
+          <text x="50" y="80" text-anchor="middle" font-size="26" fill="#e7b75f">?</text>
+        </svg>
+        <div class="ending-sil-label">김이 모락모락 나는 누군가가 다가온다...</div>
+      </div>
+      <!-- 2단계: 카피바라 공개 -->
+      <div class="ending-capybara-wrap" id="endingCapybara">
+        <img src="capybara2.jpg" alt="겨울 방학 메이트 카피바라" class="capybara-img" />
+        <div class="capybara-name-badge">겨울 방학 메이트 : 카피바라</div>
+      </div>
+    </div>
+    <div class="ending-dialogue-box" id="endingDialogueBox">
+      <div class="ending-ep-badge" id="endingBadge">COUNTDOWN</div>
+      <div class="ending-text" id="endingText"></div>
+      <div class="ending-cursor" id="endingCursor">|</div>
+      <div class="ending-footer">
+        <div class="ending-dots" id="endingDots"></div>
+        <button class="intro-btn small" id="endingNextBtn" style="display:none;">다음 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 성공 오버레이 ── -->
+  <div class="success-overlay" id="successOverlay">
+    <div class="success-card">
+      <canvas id="fireworks"></canvas>
+      <div class="success-inner">
+        <div class="icon">❄</div>
+        <h2>겨울방학 카운트다운 재개!</h2>
+        <p>8개의 문제로 얼어붙은 달력을 녹였다.<br>이제 겨울방학이 하루하루 다가온다!</p>
+        <div class="photo-section">
+          <div class="photo-divider">방학을 기다리는 카피바라의 온천 스냅</div>
+          <img src="capybara1.jpg" alt="온천을 즐기는 카피바라" class="bonus-photo" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 인트로 1: 타이틀 화면 ── -->
+  <div class="intro-overlay active" id="intro1Panel">
+    <div class="intro1-content">
+      <div class="snow-field" id="intro1Snow"></div>
+      <div class="intro1-moon"></div>
+      <div class="intro1-label">CLASSROOM ESCAPE PROJECT</div>
+      <h1 class="intro1-title">교실 탈출 프로젝트</h1>
+      <div class="intro1-sub">— 겨울방학을 기다리며 —</div>
+      <button class="intro-btn" id="intro1NextBtn">다음 ▶</button>
+      <button class="intro-btn small ghost" id="intro1QrBtn" style="margin-top:16px;">QR 코드</button>
+      <div class="intro1-hills">
+        <div class="hill h1"></div>
+        <div class="hill h2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 인트로 2: 눈 내리는 운동장 + 대화 ── -->
+  <div class="intro-overlay" id="intro2Panel">
+    <div class="yard-scene">
+      <div class="snow-field" id="intro2Snow"></div>
+      <div class="yard-school">
+        <div class="school-roof"></div>
+        <div class="school-body">
+          <span class="win"></span><span class="win"></span><span class="win"></span><span class="win"></span>
+          <span class="win"></span><span class="win lit"></span><span class="win"></span><span class="win"></span>
+        </div>
+      </div>
+      <div class="signboard">
+        <span class="sign-line1">교실 탈출 프로젝트</span>
+        <span class="sign-divider">— 겨울방학을 기다리며 —</span>
+        <span class="sign-credit">created by. 민프피</span>
+      </div>
+      <div class="yard-ground"></div>
+      <div class="yard-item item-tree1">🌲</div>
+      <div class="yard-item item-tree2">🌲</div>
+      <div class="yard-item item-snowman">⛄</div>
+      <div class="yard-item item-mitten">🧤</div>
+      <div class="yard-item item-scarf">🧣</div>
+    </div>
+
+    <!-- 미스터리 실루엣 (2번째 대사에서 등장) -->
+    <div class="silhouette-wrap" id="silhouetteWrap">
+      <svg class="silhouette-svg" viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="50" cy="120" rx="42" ry="34" fill="#2b3a52"/>
+        <circle cx="50" cy="70" r="26" fill="#2b3a52"/>
+        <ellipse cx="30" cy="52" rx="8" ry="10" fill="#2b3a52"/>
+        <ellipse cx="70" cy="52" rx="8" ry="10" fill="#2b3a52"/>
+        <text x="50" y="80" text-anchor="middle" font-size="26" fill="#e7b75f">?</text>
+      </svg>
+    </div>
+
+    <div class="dialogue-box">
+      <div class="dialogue-speaker">◆</div>
+      <div class="dialogue-text" id="introDialogueText"></div>
+      <div class="dialogue-cursor" id="dialogueCursor">|</div>
+      <div class="dialogue-footer">
+        <div class="dialogue-dots" id="dialogueDots">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <button class="intro-btn small" id="introNextBtn" style="display:none;">다음 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="credit">created by. 민프피</div>
+
+  <script src="script.js"></script>
+</body>
+</html>
