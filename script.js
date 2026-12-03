@@ -352,6 +352,7 @@ function checkAnswer() {
   if (isCorrect(val, problems[cur].answer)) {
     busy = true;
     const left = TOTAL - cur - 1;
+    sfxCorrect();
     showFeedback('ok', left > 0
       ? `정답입니다! 달력의 얼음이 조금 녹았어요. (남은 얼음 ${left}개)`
       : '정답입니다! 마지막 얼음이 녹고 있어요...');
@@ -370,9 +371,11 @@ function checkAnswer() {
     renderHearts();
     if (lives <= 0) {
       busy = true;
+      sfxWrong();
       showFeedback('reset', '도전 횟수를 모두 소진했습니다. 처음부터 다시 시작합니다...');
       setTimeout(() => location.reload(), 2000);
     } else {
+      sfxWrong();
       showFeedback('bad', `틀렸습니다. 남은 도전 횟수: ${lives}회`);
     }
   }
@@ -402,6 +405,7 @@ let endingRevealed = false;
 
 function showEnding() {
   stopBGM();
+  startEndingMusic();
   endingRevealed = false;
   endingOverlay.classList.add('show');
   makeSnow($('endingSnow'), 45);
@@ -569,147 +573,171 @@ function launchFireworks() {
 }
 
 /* ══════════════════════════════════════════════════════
-   BGM — Web Audio API
-   으스스한 캐롤: 'Carol of the Bells'(Leontovych, 1914) 4음 동기를
-   느린 오르골로 반복 + 하강 베이스 + 메아리 + 겨울바람 + 유령 소리
+   소리 — Web Audio API
+   · 배경음: 으스스한 캐롤 ('Carol of the Bells', Leontovych 1914 동기)
+   · 엔딩 음악: 같은 멜로디를 밝은 장조로
+   · 효과음: 정답(얼음 깨지는 소리) / 오답(낮은 쿵)
+   모든 소리는 out(출력 게인) 하나를 거치므로 소리 버튼으로 한 번에 끄고 켬
    ══════════════════════════════════════════════════════ */
-let bgmCtx      = null;
-let bgmNodes    = [];
-let bgmRunning  = false;
-let schedTimer  = null;
-let ghostTimer  = null;
+let audioCtx = null;
+let audioOut = null;
+let muted    = false;
 
-const BEAT = 0.46;            // 한 박 길이(초) — 느릴수록 더 으스스
-const BAR  = BEAT * 3;        // 3/4 박자
+function getAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioOut = audioCtx.createGain();
+    audioOut.gain.value = muted ? 0 : 1;
+    audioOut.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+/* ── 소리 켜기/끄기 버튼 ── */
+const soundBtn = $('soundBtn');
+function syncSoundBtn() {
+  soundBtn.textContent = muted ? '소리 켜기' : '소리 끄기';
+  soundBtn.setAttribute('aria-pressed', String(muted));
+}
+soundBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  muted = !muted;
+  getAudio();
+  audioOut.gain.setTargetAtTime(muted ? 0 : 1, audioCtx.currentTime, 0.05);
+  if (!muted && !bgm && !endingMusic) startBGM();
+  syncSoundBtn();
+});
+syncSoundBtn();
+
 const NOTE = {
-  D2: 73.42, Eb2: 77.78, F2: 87.31, G2: 98.0,
-  G4: 392.0, A4: 440.0, Bb4: 466.16,
-  D5: 587.33, Eb5: 622.25, F5: 698.46, G5: 783.99,
+  D2: 73.42, Eb2: 77.78, F2: 87.31, G2: 98.0, C3: 130.81, D3: 146.83,
+  G4: 392.0, A4: 440.0, Bb4: 466.16, B4: 493.88,
+  D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99,
 };
-/* 한 마디 동기: 시-라-시-솔 (박 위치, 음) */
-const OSTINATO = [[0, 'Bb4'], [1, 'A4'], [1.5, 'Bb4'], [2, 'G4']];
-/* 마디마다 내려가는 베이스: 솔-파-미♭-레 */
-const BASS = ['G2', 'F2', 'Eb2', 'D2'];
-/* 짝수 번째 프레이즈 위에 얹는 높은 종소리 */
-const HIGH = ['G5', 'F5', 'Eb5', 'D5'];
 
-function startBGM() {
-  if (bgmRunning) return;
-  bgmRunning = true;
-  bgmCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const ctx = bgmCtx;
+/* 곡 설정 두 가지 */
+const SPOOKY = {
+  beat: 0.62,                                          // 한 박 길이(초) — 클수록 느림
+  ostinato: [[0, 'Bb4'], [1, 'A4'], [1.5, 'Bb4'], [2, 'G4']],   // 시♭-라-시♭-솔
+  bass: ['G2', 'F2', 'Eb2', 'D2'],                     // 내려가는 베이스
+  high: ['G5', 'F5', 'Eb5', 'D5'],
+  highEvery: 2,                                        // 두 번째 프레이즈마다 높은 종
+  detune: 9,                                           // 어긋난 쌍둥이 음 → 으스스한 떨림
+  echo: 0.42,
+  boxLen: 1.8,
+  wind: true,
+  ghost: true,
+  volume: 0.55,
+};
+const WARM = {
+  beat: 0.4,
+  ostinato: [[0, 'B4'], [1, 'A4'], [1.5, 'B4'], [2, 'G4']],     // 시-라-시-솔 (장조)
+  bass: ['G2', 'C3', 'D3', 'G2'],
+  high: ['D5', 'E5', 'Fs5', 'G5'],
+  highEvery: 1,
+  detune: 0,
+  echo: 0.22,
+  boxLen: 1.3,
+  wind: false,
+  ghost: false,
+  volume: 0.5,
+};
 
-  /* ── 마스터 게인 ── */
+function playCarol(cfg) {
+  const ctx = getAudio();
+  const BAR = cfg.beat * 3;
+  const nodes = [];
+  let running = true;
+  let schedTimer = null;
+  let ghostTimer = null;
+
   const master = ctx.createGain();
   master.gain.setValueAtTime(0, ctx.currentTime);
-  master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 3);
-  master.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(cfg.volume, ctx.currentTime + 2.5);
+  master.connect(audioOut);
 
-  /* ── 메아리(딜레이) 버스: 텅 빈 복도 같은 울림 ── */
+  /* 메아리(딜레이) */
   const echoIn   = ctx.createGain();
   const delay    = ctx.createDelay(2);
   const feedback = ctx.createGain();
   const echoTone = ctx.createBiquadFilter();
-  delay.delayTime.value = BEAT * 0.75;
-  feedback.gain.value  = 0.42;
-  echoTone.type        = 'lowpass';
+  delay.delayTime.value = cfg.beat * 0.75;
+  feedback.gain.value   = cfg.echo;
+  echoTone.type = 'lowpass';
   echoTone.frequency.value = 1600;
-  echoIn.gain.value    = 0.55;
-  echoIn.connect(delay);
-  delay.connect(echoTone);
-  echoTone.connect(feedback);
-  feedback.connect(delay);
+  echoIn.gain.value = 0.55;
+  echoIn.connect(delay); delay.connect(echoTone);
+  echoTone.connect(feedback); feedback.connect(delay);
   echoTone.connect(master);
-  bgmNodes.push(echoIn, delay, feedback, echoTone);
 
-  /* ── 겨울바람: 밴드패스 노이즈 + 느린 흔들림 ── */
-  const noiseBuf  = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-  const noiseData = noiseBuf.getChannelData(0);
-  for (let i = 0; i < noiseData.length; i++) noiseData[i] = Math.random() * 2 - 1;
-  const noiseSrc = ctx.createBufferSource();
-  noiseSrc.buffer = noiseBuf;
-  noiseSrc.loop   = true;
-  const windFilter = ctx.createBiquadFilter();
-  windFilter.type = 'bandpass';
-  windFilter.frequency.value = 450;
-  windFilter.Q.value = 2.5;
-  const windGain = ctx.createGain();
-  windGain.gain.value = 0;
-  const windLFO = ctx.createOscillator();
-  windLFO.frequency.value = 0.06;
-  const windLFOGain = ctx.createGain();
-  windLFOGain.gain.value = 240;
-  windLFO.connect(windLFOGain);
-  windLFOGain.connect(windFilter.frequency);
-  const swellLFO = ctx.createOscillator();
-  swellLFO.frequency.value = 0.045;
-  const swellLFOGain = ctx.createGain();
-  swellLFOGain.gain.value = 0.08;
-  const swellBase = ctx.createConstantSource();
-  swellBase.offset.value = 0.1;
-  swellLFO.connect(swellLFOGain);
-  swellLFOGain.connect(windGain.gain);
-  swellBase.connect(windGain.gain);
-  noiseSrc.connect(windFilter);
-  windFilter.connect(windGain);
-  windGain.connect(master);
-  [windLFO, swellLFO, swellBase, noiseSrc].forEach(n => n.start());
-  bgmNodes.push(noiseSrc, windFilter, windGain, windLFO, windLFOGain, swellLFO, swellLFOGain, swellBase);
+  /* 겨울바람 */
+  if (cfg.wind) {
+    const buf  = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 450; bp.Q.value = 2.5;
+    const wg = ctx.createGain(); wg.gain.value = 0;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.06;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 240;
+    lfo.connect(lfoG); lfoG.connect(bp.frequency);
+    const sw = ctx.createOscillator(); sw.frequency.value = 0.045;
+    const swG = ctx.createGain(); swG.gain.value = 0.08;
+    const base = ctx.createConstantSource(); base.offset.value = 0.1;
+    sw.connect(swG); swG.connect(wg.gain); base.connect(wg.gain);
+    src.connect(bp); bp.connect(wg); wg.connect(master);
+    [src, lfo, sw, base].forEach(n => { n.start(); nodes.push(n); });
+  }
 
-  /* ── 오르골 한 음: 기본음 + 맑은 배음 + 살짝 어긋난 쌍둥이 음(으스스한 떨림) ── */
+  /* 오르골 한 음 */
   function musicBox(freq, t, vol, len) {
-    [[1, 0, vol], [1, 9, vol * 0.45], [4, 0, vol * 0.12]].forEach(([mult, cents, v]) => {
+    const voices = [[1, 0, vol], [4, 0, vol * 0.12]];
+    if (cfg.detune) voices.push([1, cfg.detune, vol * 0.45]);
+    voices.forEach(([mult, cents, v]) => {
       const osc = ctx.createOscillator();
       const g   = ctx.createGain();
-      osc.type = 'sine';
       osc.frequency.value = freq * mult;
       osc.detune.value    = cents;
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(v, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + (mult > 1 ? len * 0.35 : len));
-      osc.connect(g);
-      g.connect(master);
-      g.connect(echoIn);
-      osc.start(t);
-      osc.stop(t + len + 0.05);
+      osc.connect(g); g.connect(master); g.connect(echoIn);
+      osc.start(t); osc.stop(t + len + 0.05);
     });
   }
 
-  /* ── 낮게 깔리는 베이스 ── */
+  /* 베이스 */
   function bass(freq, t, len) {
     const osc = ctx.createOscillator();
     const lp  = ctx.createBiquadFilter();
     const g   = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.value = freq;
-    lp.type = 'lowpass';
-    lp.frequency.value = 320;
+    lp.type = 'lowpass'; lp.frequency.value = 320;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.11, t + 0.25);
     g.gain.setValueAtTime(0.11, t + len - 0.3);
     g.gain.linearRampToValueAtTime(0, t + len);
     osc.connect(lp); lp.connect(g); g.connect(master);
-    osc.start(t);
-    osc.stop(t + len + 0.05);
+    osc.start(t); osc.stop(t + len + 0.05);
   }
 
-  /* ── 마디 단위 스케줄러 ── */
-  let bar     = 0;
+  /* 마디 단위 스케줄러 */
+  let bar = 0;
   let nextBar = ctx.currentTime + 0.4;
-
   function scheduleBar(n, t) {
-    const phrase = Math.floor(n / 8);          // 8마디 = 1프레이즈
-    OSTINATO.forEach(([beat, name]) => {
-      musicBox(NOTE[name], t + beat * BEAT, 0.075, 1.4);
-    });
-    if (n >= 4) bass(NOTE[BASS[n % 4]], t, BAR);          // 4마디 뒤 베이스 시작
-    if (phrase % 2 === 1) {                                // 두 번째 프레이즈마다 높은 종
-      musicBox(NOTE[HIGH[n % 4]], t, 0.05, 2.6);
+    const phrase = Math.floor(n / 8);
+    cfg.ostinato.forEach(([b, name]) => musicBox(NOTE[name], t + b * cfg.beat, 0.075, cfg.boxLen));
+    if (n >= 4) bass(NOTE[cfg.bass[n % 4]], t, BAR);
+    if (n >= 4 && phrase % cfg.highEvery === cfg.highEvery - 1) {
+      musicBox(NOTE[cfg.high[n % 4]], t, 0.05, cfg.boxLen * 1.8);
     }
   }
-
   schedTimer = setInterval(() => {
-    if (!bgmRunning) return;
+    if (!running) return;
     while (nextBar < ctx.currentTime + 0.8) {
       scheduleBar(bar, nextBar);
       bar++;
@@ -717,41 +745,105 @@ function startBGM() {
     }
   }, 120);
 
-  /* ── 유령 소리: 가끔 '우우~' 하고 미끄러져 내려가는 음 ── */
+  /* 유령 소리 */
   function ghost() {
-    if (!bgmRunning) return;
-    const t   = ctx.currentTime;
+    if (!running) return;
+    const t = ctx.currentTime;
     const osc = ctx.createOscillator();
     const vib = ctx.createOscillator();
-    const vibG= ctx.createGain();
-    const g   = ctx.createGain();
-    osc.type = 'sine';
+    const vibG = ctx.createGain();
+    const g = ctx.createGain();
     osc.frequency.setValueAtTime(880, t);
     osc.frequency.exponentialRampToValueAtTime(520, t + 2.6);
-    vib.frequency.value = 5.5;
-    vibG.gain.value     = 9;
+    vib.frequency.value = 5.5; vibG.gain.value = 9;
     vib.connect(vibG); vibG.connect(osc.frequency);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.028, t + 0.8);
     g.gain.linearRampToValueAtTime(0, t + 2.8);
     osc.connect(g); g.connect(master); g.connect(echoIn);
-    osc.start(t); vib.start(t);
-    osc.stop(t + 3); vib.stop(t + 3);
+    osc.start(t); vib.start(t); osc.stop(t + 3); vib.stop(t + 3);
     ghostTimer = setTimeout(ghost, 14000 + Math.random() * 12000);
   }
-  ghostTimer = setTimeout(ghost, 9000);
+  if (cfg.ghost) ghostTimer = setTimeout(ghost, 9000);
+
+  /* 정지: 1초 동안 서서히 줄인 뒤 연결 끊기 */
+  return function stop() {
+    running = false;
+    clearInterval(schedTimer);
+    clearTimeout(ghostTimer);
+    const now = ctx.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(master.gain.value, now);
+    master.gain.linearRampToValueAtTime(0, now + 1);
+    setTimeout(() => {
+      nodes.forEach(n => { try { n.stop(); } catch (_) {} });
+      master.disconnect();
+      echoTone.disconnect();
+    }, 1100);
+  };
 }
 
+let bgm = null;
+let endingMusic = null;
+
+function startBGM() {
+  if (bgm || endingMusic) return;
+  bgm = playCarol(SPOOKY);
+}
 function stopBGM() {
-  bgmRunning = false;
-  clearInterval(schedTimer);  schedTimer = null;
-  clearTimeout(ghostTimer);   ghostTimer = null;
-  bgmNodes.forEach(n => { try { n.stop ? n.stop() : n.disconnect(); } catch(_) {} });
-  bgmNodes = [];
-  if (bgmCtx) { bgmCtx.close(); bgmCtx = null; }
+  if (bgm) { bgm(); bgm = null; }
+}
+function startEndingMusic() {
+  if (endingMusic) return;
+  setTimeout(() => { if (!endingMusic) endingMusic = playCarol(WARM); }, 900);
 }
 
-/* BGM은 첫 사용자 인터랙션 시 시작 */
-document.addEventListener('click', function startOnce() {
-  startBGM();
-}, { once: true });
+/* ── 효과음 ── */
+function sfxCorrect() {
+  const ctx = getAudio();
+  const t = ctx.currentTime;
+  /* 얼음 깨지는 '쨍': 짧은 고음 노이즈 */
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = 3500;
+  const ng = ctx.createGain(); ng.gain.value = 0.25;
+  src.connect(hp); hp.connect(ng); ng.connect(audioOut);
+  src.start(t);
+  /* 반짝이는 두 음: 레-솔 */
+  [[1174.66, 0.03], [1567.98, 0.13]].forEach(([f, dt]) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + dt);
+    g.gain.linearRampToValueAtTime(0.12, t + dt + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.9);
+    o.connect(g); g.connect(audioOut);
+    o.start(t + dt); o.stop(t + dt + 1);
+  });
+}
+
+function sfxWrong() {
+  const ctx = getAudio();
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(120, t);
+  o.frequency.exponentialRampToValueAtTime(60, t + 0.35);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  o.connect(g); g.connect(audioOut);
+  o.start(t); o.stop(t + 0.55);
+}
+
+/* 배경음은 첫 사용자 클릭 때 시작 (소리 버튼 클릭은 제외) */
+document.addEventListener('click', function startOnce(e) {
+  if (e.target === soundBtn) return;
+  document.removeEventListener('click', startOnce);
+  if (!muted) startBGM();
+});

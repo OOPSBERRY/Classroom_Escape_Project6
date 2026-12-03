@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>교실 탈출 프로젝트 — 겨울방학을 기다리며</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -28,8 +29,8 @@
     <div class="qr-overlay" id="qrOverlay">
       <div class="qr-card">
         <div class="qr-title">접속 QR 코드</div>
-        <img class="qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https%3A%2F%2Fclassroom-escape-project6.vercel.app%2F" alt="QR 코드" />
-        <div class="qr-url">classroom-escape-project6.vercel.app</div>
+        <img class="qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https%3A%2F%2Fclassroomescapeproject6.vercel.app%2F" alt="QR 코드" />
+        <div class="qr-url">classroomescapeproject6.vercel.app</div>
         <button class="secondary" id="qrCloseBtn" style="margin-top:18px;">닫기</button>
       </div>
     </div>
@@ -206,6 +207,9 @@
         <circle cx="50" cy="70" r="26" fill="#2b3a52"/>
         <ellipse cx="30" cy="52" rx="8" ry="10" fill="#2b3a52"/>
         <ellipse cx="70" cy="52" rx="8" ry="10" fill="#2b3a52"/>
+        <!-- 김 (온천에서 온 손님이라는 복선) -->
+        <path class="steam" d="M38 30 q-6 -8 0 -16 q6 -8 0 -16" stroke="#f4f7fa" stroke-width="2" fill="none"/>
+        <path class="steam s2" d="M62 30 q-6 -8 0 -16 q6 -8 0 -16" stroke="#f4f7fa" stroke-width="2" fill="none"/>
         <text x="50" y="80" text-anchor="middle" font-size="26" fill="#e7b75f">?</text>
       </svg>
     </div>
@@ -223,6 +227,7 @@
     </div>
   </div>
 
+  <button class="sound-btn" id="soundBtn" type="button" aria-pressed="false">소리 끄기</button>
   <div class="credit">created by. 민프피</div>
 
   <script src="script.js"></script>

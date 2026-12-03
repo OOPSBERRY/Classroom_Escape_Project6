@@ -27,7 +27,7 @@ body {
 }
 
 /* ─── WRAP ─── */
-.wrap { max-width: 960px; margin: 0 auto; padding: 28px 24px; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 56px 24px 28px; }
 
 /* ─── TOP BAR ─── */
 .top {
@@ -340,7 +340,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events
 
 /* ─── RESPONSIVE ─── */
 @media (max-width: 760px) {
-  .wrap { padding: 16px; }
+  .wrap { padding: 52px 16px 16px; }
   .hero { grid-template-columns: 1fr; }
   h1 { font-size: 26px; }
   .success-card h2 { font-size: 24px; }
@@ -428,19 +428,22 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events
   z-index: 2;
 }
 .intro1-title {
+  font-family: "Noto Serif KR", serif;
   font-size: clamp(36px, 7vw, 72px);
-  font-weight: 300;
+  font-weight: 700;
   color: #fff;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.04em;
   margin: 0;
+  text-shadow: 0 0 40px rgba(255,255,255,0.6), 0 3px 10px rgba(10,30,60,0.35);
   position: relative;
   z-index: 2;
 }
 .intro1-sub {
+  font-family: "Noto Serif KR", serif;
   font-size: 18px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--ice);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   margin-top: 14px;
   margin-bottom: 48px;
   position: relative;
@@ -645,6 +648,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events
   width: clamp(56px, 8vw, 96px);
   height: auto;
   display: block;
+  overflow: visible;
 }
 .silhouette-svg text, .ending-sil-svg text {
   animation: qPulse 1.3s ease-in-out infinite;
@@ -839,3 +843,20 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events
 @media (max-width: 760px) {
   .ending-dialogue-box { padding: 16px 18px 20px; }
 }
+
+/* ─── 소리 켜기/끄기 ─── */
+.sound-btn {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 60;
+  padding: 7px 12px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--navy);
+  background: rgba(255,255,255,0.9);
+  border: 1px solid var(--navy);
+  border-radius: 4px;
+}
+.sound-btn:hover { background: #fff; }
+.sound-btn[aria-pressed="true"] { color: var(--muted); border-color: var(--line); }
